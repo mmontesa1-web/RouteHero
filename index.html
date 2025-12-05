@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Route Hero 2.3 - Alerta de Imprudentes</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Russo+One&family=Roboto:wght@400;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: radial-gradient(circle at center, #2c3e50 0%, #000000 100%);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow: hidden;
+        }
+        
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+        }
+        
+        /* UI Flotante Estilo HUD */
+        .hud-overlay {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 820px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .stat-box {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            padding: 10px 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .stat-label { font-size: 0.8rem; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-family: 'Russo One', sans-serif; font-size: 1.8rem; }
+        
+        .score-val { color: #f1c40f; text-shadow: 0 0 10px rgba(241, 196, 15, 0.5); }
+        .lives-val { color: #e74c3c; text-shadow: 0 0 10px rgba(231, 76, 60, 0.5); }
+        .dist-val { color: #3498db; }
+
+        .game-container {
+            position: relative;
+            margin: 0 auto;
+            border: 8px solid #2c3e50;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+        }
+        
+        canvas {
+            display: block;
+            background: #27ae60;
+        }
+
+        /* ALERTA DE IMPRUDENTE */
+        .warning-banner {
+            position: absolute;
+            top: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(231, 76, 60, 0.9);
+            color: #fff;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-family: 'Russo One', sans-serif;
+            font-size: 1.5rem;
+            border: 4px solid #fff;
+            box-shadow: 0 0 30px #e74c3c;
+            z-index: 15;
+            animation: pulse 0.5s infinite alternate;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        @keyframes pulse {
+            from { transform: translateX(-50%) scale(1); opacity: 1; }
+            to { transform: translateX(-50%) scale(1.1); opacity: 0.8; }
+        }
+        
+        /* Pantallas de estado */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(16, 20, 25, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            backdrop-filter: blur(3px);
+        }
+        
+        h1 {
+            font-family: 'Russo One', sans-serif;
+            font-size: 3.5rem;
+            background: linear-gradient(to bottom, #f1c40f, #d35400);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 4px 0px rgba(0,0,0,0.5));
+        }
+        
+        .controls-hint {
+            display: flex;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .key-badge {
+            background: #34495e;
+            padding: 8px 16px;
+            border-radius: 8px;
+            border-bottom: 4px solid #2c3e50;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        button {
+            background: linear-gradient(to bottom, #2ecc71, #27ae60);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: 'Russo One', sans-serif;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            box-shadow: 0 6px 0 #1e8449, 0 15px 20px rgba(0,0,0,0.4);
+            text-transform: uppercase;
+        }
+        
+        button:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #1e8449, 0 20px 25px rgba(0,0,0,0.4); }
+        button:active { transform: translateY(4px); box-shadow: 0 2px 0 #1e8449; }
+
+        .hidden { display: none !important; }
+
+        .speedometer {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #f1c40f;
+            box-shadow: 0 0 15px rgba(241, 196, 15, 0.3);
+            pointer-events: none;
+        }
+        .speed-text { font-family: 'Russo One'; font-size: 1.2rem; color: #fff; text-align: center; }
+        .speed-label { font-size: 0.6rem; color: #aaa; display: block; }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        
+        <div class="hud-overlay" id="hud">
+            <div class="stat-box">
+                <span class="stat-label">Puntos</span>
+                <span class="stat-value score-val" id="score">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Vidas</span>
+                <span class="stat-value lives-val" id="lives">3</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Distancia</span>
+                <span class="stat-value dist-val" id="distance">0 m</span>
+            </div>
+        </div>
+
+        <div class="game-container">
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+            
+            <div class="speedometer">
+                <div class="speed-text">
+                    <span id="speed">0</span>
+                    <span class="speed-label">KM/H</span>
+                </div>
+            </div>
+            
+            <div id="warningBanner" class="warning-banner hidden">
+                ⚠️ ¡CUIDADO! IMPRUDENTE EN PISTA ⚠️
+            </div>
+
+            <div class="overlay-screen" id="startScreen">
+                <h1>ROUTE HERO</h1>
+                <p style="color: #ecf0f1; font-size: 1.2rem; margin-bottom: 20px;">Edición Alerta ⚠️</p>
+                
+                <div class="controls-hint">
+                    <div class="key-badge">← / → MOVERSE</div>
+                    <div class="key-badge">ESPACIO FRENAR</div>
+                </div>
+
+                <ul style="text-align: left; margin-bottom: 30px; color: #bdc3c7; line-height: 1.6;">
+                    <li>🛑 Respeta los semáforos ROJOS</li>
+                    <li>🏃 <b>¡EVITA A LOS IMPRUDENTES!</b></li>
+                    <li>🐶 Cuidado con los animales</li>
+                    <li>↔️ Usa toda la pista</li>
+                </ul>
+
+                <button id="startButton">JUGAR</button>
+            </div>
+
+            <div class="overlay-screen hidden" id="gameOverScreen">
+                <h1 style="color: #e74c3c; font-size: 3rem;">¡CHOQUE!</h1>
+                <p style="font-size: 1.2rem; color: #fff; margin-bottom: 10px;" id="crashReason">Has chocado</p>
+                <p style="font-size: 1.5rem; margin-bottom: 10px;">Puntuación Final</p>
+                <div style="font-size: 3rem; color: #f1c40f; font-family: 'Russo One'; margin-bottom: 30px;" id="finalScore">0</div>
+                <button id="restartButton">INTENTAR DE NUEVO</button>
+            </div>
+        </div>
+        
+        <footer style="margin-top: 15px; color: #555; font-size: 0.8rem;">
+            Route Hero 2.3 | Eventos Aleatorios e Imprudentes
+        </footer>
+    </div>
+
+    <script>
+        /** CONFIGURACIÓN Y VARIABLES GLOBALES **/
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Elementos UI
+        const ui = {
+            score: document.getElementById('score'),
+            lives: document.getElementById('lives'),
+            distance: document.getElementById('distance'),
+            speed: document.getElementById('speed'),
+            finalScore: document.getElementById('finalScore'),
+            startScreen: document.getElementById('startScreen'),
+            gameOverScreen: document.getElementById('gameOverScreen'),
+            startButton: document.getElementById('startButton'),
+            restartButton: document.getElementById('restartButton'),
+            crashReason: document.getElementById('crashReason'),
+            warningBanner: document.getElementById('warningBanner') // Nuevo elemento
+        };
+
+        // Estado del juego
+        let state = {
+            active: false,
+            score: 0,
+            lives: 3,
+            distance: 0,
+            roadOffset: 0,
+            speedMultiplier: 1.0, 
+            lastTime: 0,
+            keys: { ArrowLeft: false, ArrowRight: false }
+        };
+
+        // Constantes del mundo
+        const WORLD = {
+            roadX: 200,
+            roadWidth: 400,
+            laneLeft: 250, 
+            laneRight: 350, 
+            grassColor: '#27ae60',
+            roadColor: '#34495e'
+        };
+
+        // Jugador
+        let player = {
+            x: 350,
+            y: 400,
+            width: 46,
+            height: 84,
+            speed: 0,
+            lateralSpeed: 6, 
+            baseMaxSpeed: 8, 
+            accel: 0.05,
+            decel: 0.1,
+            braking: false,
+            color: '#3498db'
+        };
+
+        // Entidades
+        let entities = {
+            trafficLights: [],
+            pedestrians: [], // Peatones legales (en semáforo)
+            jaywalkers: [], // NUEVO: Imprudentes
+            obstacles: [],
+            coins: [],
+            scenery: [],
+            particles: [], 
+            crosswalks: [],
+            dogs: []
+        };
+
+        let warningTimer = null;
+
+        /** SISTEMA DE PARTICULAS **/
+        class Particle {
+            constructor(x, y, type, text = "") {
+                this.x = x;
+                this.y = y;
+                this.type = type; 
+                this.life = 1.0;
+                this.text = text;
+                
+                if (type === 'smoke') {
+                    this.vx = (Math.random() - 0.5) * 2;
+                    this.vy = 2 + Math.random() * 2;
+                    this.size = 5 + Math.random() * 5;
+                    this.color = `rgba(200, 200, 200,`;
+                } else if (type === 'explosion') {
+                    this.vx = (Math.random() - 0.5) * 10;
+                    this.vy = (Math.random() - 0.5) * 10;
+                    this.size = 5 + Math.random() * 10;
+                    this.color = `rgba(255, ${Math.floor(Math.random()*150)}, 0,`;
+                } else if (type === 'text') {
+                    this.vy = -1; 
+                    this.vx = 0;
+                    this.size = 20;
+                    this.color = '#f1c40f';
+                }
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.02;
+            }
+
+            draw(ctx) {
+                if (this.type === 'text') {
+                    ctx.fillStyle = this.color;
+                    ctx.font = `bold ${this.size}px Arial`;
+                    ctx.globalAlpha = this.life;
+                    ctx.fillText(this.text, this.x, this.y);
+                    ctx.globalAlpha = 1;
+                } else {
+                    ctx.fillStyle = this.color + this.life + ')';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function createParticles(x, y, count, type) {
+            for(let i=0; i<count; i++) {
+                entities.particles.push(new Particle(x, y, type));
+            }
+        }
+        
+        function createFloatingText(x, y, text) {
+            entities.particles.push(new Particle(x, y, 'text', text));
+        }
+
+        /** INICIALIZACIÓN **/
+        function initGame() {
+            state.score = 0;
+            state.lives = 3;
+            state.distance = 0;
+            state.speedMultiplier = 1.0;
+            state.keys.ArrowLeft = false;
+            state.keys.ArrowRight = false;
+            
+            player.speed = 0;
+            player.x = WORLD.roadX + WORLD.roadWidth/2 - player.width/2;
+            
+            // Limpiar entidades
+            entities.trafficLights = [];
+            entities.pedestrians = [];
+            entities.jaywalkers = [];
+            entities.obstacles = [];
+            entities.coins = [];
+            entities.scenery = [];
+            entities.particles = [];
+            entities.crosswalks = [];
+            entities.dogs = [];
+            
+            // UI Limpia
+            ui.warningBanner.classList.add('hidden');
+            if(warningTimer) clearTimeout(warningTimer);
+            
+            for(let i=0; i<10; i++) spawnScenery(Math.random() * canvas.height);
+            spawnTrafficLight(-200);
+            updateUI();
+        }
+
+        /** FUNCIONES DE ALERTA **/
+        function triggerWarning() {
+            ui.warningBanner.classList.remove('hidden');
+            if(warningTimer) clearTimeout(warningTimer);
+            warningTimer = setTimeout(() => {
+                ui.warningBanner.classList.add('hidden');
+            }, 3000); // El aviso dura 3 segundos
+        }
+
+        /** SPAWNERS **/
+        function spawnScenery(yPos = -50) {
+            const side = Math.random() > 0.5 ? 'left' : 'right';
+            const x = side === 'left' 
+                ? Math.random() * (WORLD.roadX - 60) 
+                : WORLD.roadX + WORLD.roadWidth + 10 + Math.random() * 150;
+            
+            const type = Math.random() > 0.7 ? 'bush' : 'tree';
+            
+            entities.scenery.push({
+                x: x,
+                y: yPos,
+                type: type,
+                width: type === 'tree' ? 40 : 25,
+                height: type === 'tree' ? 40 : 25,
+                color: type === 'tree' ? '#1e8449' : '#2ecc71'
+            });
+        }
+
+        function spawnTrafficLight(y) {
+            const hasPeds = Math.random() > 0.4;
+            entities.trafficLights.push({
+                x: WORLD.roadX + WORLD.roadWidth + 10,
+                y: y,
+                state: Math.random() > 0.5 ? 'red' : 'green',
+                timer: 5,
+                hasPedestrians: hasPeds,
+                pedsSpawned: false
+            });
+            
+            entities.crosswalks.push({ y: y - 50, width: WORLD.roadWidth });
+        }
+
+        function spawnCoin() {
+            const laneX = Math.random() > 0.5 ? WORLD.laneLeft : WORLD.laneRight;
+            const variance = (Math.random() - 0.5) * 50; 
+            entities.coins.push({
+                x: laneX + variance,
+                y: -50,
+                width: 30,
+                height: 30,
+                angle: 0
+            });
+        }
+        
+        function spawnObstacle() {
+            const laneX = Math.random() > 0.5 ? WORLD.laneLeft : WORLD.laneRight;
+            const variance = (Math.random() - 0.5) * 40;
+            const type = ['cone', 'barrier'][Math.floor(Math.random()*2)];
+            entities.obstacles.push({
+                x: laneX + variance,
+                y: -50,
+                type: type,
+                width: 40,
+                height: 40
+            });
+        }
+
+        function spawnDog() {
+            const startFromLeft = Math.random() > 0.5;
+            entities.dogs.push({
+                x: startFromLeft ? WORLD.roadX - 30 : WORLD.roadX + WORLD.roadWidth + 30,
+                y: -50,
+                width: 35,
+                height: 20,
+                dir: startFromLeft ? 1 : -1,
+                speed: 1.5 + Math.random() * 1.5,
+                frame: 0
+            });
+        }
+
+        // NUEVO: SPAWNER DE IMPRUDENTE
+        function spawnJaywalker() {
+            triggerWarning(); // Mostrar mensaje
+            
+            const startFromLeft = Math.random() > 0.5;
+            entities.jaywalkers.push({
+                x: startFromLeft ? WORLD.roadX - 30 : WORLD.roadX + WORLD.roadWidth + 30,
+                y: -100, // Aparece fuera de pantalla arriba
+                width: 25,
+                height: 25,
+                dir: startFromLeft ? 1 : -1,
+                // Cruzan rápido
+                speed: 2.5 + Math.random() * 1.0, 
+                frame: 0
+            });
+        }
+
+        /** LÓGICA DE ACTUALIZACIÓN **/
+        function update(deltaTime) {
+            
+            // Movimiento Jugador
+            if (state.keys.ArrowLeft) player.x -= player.lateralSpeed;
+            if (state.keys.ArrowRight) player.x += player.lateralSpeed;
+
+            if (player.x < WORLD.roadX) player.x = WORLD.roadX;
+            if (player.x > WORLD.roadX + WORLD.roadWidth - player.width) {
+                player.x = WORLD.roadX + WORLD.roadWidth - player.width;
+            }
+
+            // Velocidad
+            if (!player.braking) {
+                let currentMax = player.baseMaxSpeed * state.speedMultiplier;
+                if (player.speed < currentMax) player.speed += player.accel;
+            } else {
+                if (player.speed > 0) {
+                    player.speed -= player.decel;
+                    if(player.speed > 2) createParticles(player.x + player.width/2, player.y + player.height, 1, 'smoke');
+                } 
+                if (player.speed < 0) player.speed = 0;
+            }
+
+            const moveSpeed = player.speed * 60 * deltaTime;
+            
+            if(moveSpeed > 0) {
+                state.distance += moveSpeed / 10;
+                state.speedMultiplier = 1 + Math.floor(state.distance / 1000) * 0.1;
+                state.score += moveSpeed * 0.1;
+            }
+            state.roadOffset = (state.roadOffset + moveSpeed) % 40;
+
+            // Escenario
+            entities.scenery.forEach(item => item.y += moveSpeed);
+            if(Math.random() < 0.05) spawnScenery();
+            entities.scenery = entities.scenery.filter(item => item.y < canvas.height + 50);
+
+            // Crosswalks
+            entities.crosswalks.forEach(cw => cw.y += moveSpeed);
+            entities.crosswalks = entities.crosswalks.filter(cw => cw.y < canvas.height + 100);
+
+            // Semáforos
+            entities.trafficLights.forEach(light => {
+                light.y += moveSpeed;
+                light.timer -= deltaTime;
+                if(light.timer <= 0) {
+                    if(light.state === 'green') { light.state = 'yellow'; light.timer = 2; }
+                    else if(light.state === 'yellow') { light.state = 'red'; light.timer = 6; }
+                    else { light.state = 'green'; light.timer = 6; light.pedsSpawned = false; }
+                }
+
+                if(light.state === 'red' && light.hasPedestrians && !light.pedsSpawned) {
+                    entities.pedestrians.push({
+                        x: WORLD.roadX - 20, y: light.y - 40, 
+                        dir: 1, speed: 2, width: 20, height: 20,
+                        crossing: true, targetX: WORLD.roadX + WORLD.roadWidth + 20
+                    });
+                    light.pedsSpawned = true;
+                }
+            });
+            if(entities.trafficLights.length === 0 || entities.trafficLights[entities.trafficLights.length-1].y > 300) {
+                if(Math.random() < 0.005) spawnTrafficLight(-200);
+            }
+            entities.trafficLights = entities.trafficLights.filter(l => l.y < canvas.height + 200);
+
+            // Peatones normales
+            entities.pedestrians.forEach(ped => {
+                ped.y += moveSpeed;
+                if(ped.crossing) ped.x += ped.speed * ped.dir;
+            });
+            entities.pedestrians = entities.pedestrians.filter(p => p.y < canvas.height + 100);
+
+            // Imprudentes (Jaywalkers) - Lógica de movimiento
+            // Probabilidad pequeña (0.2%)
+            if(Math.random() < 0.002) spawnJaywalker();
+            
+            entities.jaywalkers.forEach(jw => {
+                jw.y += moveSpeed; // Se mueven hacia abajo con la carretera
+                jw.x += jw.speed * jw.dir; // Cruzan la calle
+                jw.frame += 0.2;
+            });
+            // Limpieza
+            entities.jaywalkers = entities.jaywalkers.filter(jw => 
+                jw.y < canvas.height + 100 && 
+                jw.x > WORLD.roadX - 100 && 
+                jw.x < WORLD.roadX + WORLD.roadWidth + 100
+            );
+
+            // Obstáculos
+            if(Math.random() < 0.01) spawnObstacle();
+            entities.obstacles.forEach(obs => obs.y += moveSpeed);
+            entities.obstacles = entities.obstacles.filter(o => o.y < canvas.height + 100);
+
+            // Perros
+            if(Math.random() < 0.003) spawnDog();
+            entities.dogs.forEach(dog => {
+                dog.y += moveSpeed;
+                dog.x += dog.speed * dog.dir; 
+                dog.frame += 0.2; 
+            });
+            entities.dogs = entities.dogs.filter(d => 
+                d.y < canvas.height + 100 && 
+                d.x > WORLD.roadX - 100 && 
+                d.x < WORLD.roadX + WORLD.roadWidth + 100
+            );
+
+            // Monedas
+            if(Math.random() < 0.02) spawnCoin();
+            entities.coins.forEach(coin => {
+                coin.y += moveSpeed;
+                coin.angle += 0.1;
+            });
+            entities.coins = entities.coins.filter(c => c.y < canvas.height + 100);
+
+            entities.particles.forEach((p, index) => {
+                p.update();
+                if(p.life <= 0) entities.particles.splice(index, 1);
+            });
+
+            checkCollisions();
+            updateUI();
+        }
+
+        /** COLISIONES **/
+        function checkCollisions() {
+            function isColliding(rect1, rect2, padding = 10) {
+                return (rect1.x + padding < rect2.x + rect2.width &&
+                        rect1.x + rect1.width - padding > rect2.x &&
+                        rect1.y + padding < rect2.y + rect2.height &&
+                        rect1.y + rect1.height - padding > rect2.y);
+            }
+
+            for(let i = entities.coins.length - 1; i >= 0; i--) {
+                if(isColliding(player, entities.coins[i], 0)) {
+                    entities.coins.splice(i, 1);
+                    state.score += 100;
+                    createFloatingText(player.x, player.y, "+100");
+                }
+            }
+
+            if(player.speed < 0.5) return; 
+
+            entities.obstacles.forEach(obs => {
+                if(isColliding(player, obs)) handleCrash("Choque contra obstáculo");
+            });
+
+            entities.pedestrians.forEach(ped => {
+                if(isColliding(player, ped, 5)) handleCrash("Atropello a peatón");
+            });
+            
+            // Colisión con Imprudente
+            entities.jaywalkers.forEach(jw => {
+                if(isColliding(player, jw, 5)) handleCrash("¡Atropellaste al imprudente!");
+            });
+
+            entities.dogs.forEach(dog => {
+                if(isColliding(player, dog, 5)) handleCrash("¡Cuidado con el perrito!");
+            });
+
+            entities.trafficLights.forEach(light => {
+                if(player.y > light.y - 100 && player.y < light.y + 20) {
+                    if(light.state === 'red' && player.speed > 2) {
+                        handleCrash("Semáforo en Rojo");
+                    }
+                }
+            });
+        }
+
+        function handleCrash(reason = "Accidente") {
+            createParticles(player.x + player.width/2, player.y + player.height/2, 20, 'explosion');
+            state.lives--;
+            player.speed = 0;
+            
+            canvas.style.transform = "translate(5px, 5px)";
+            setTimeout(() => canvas.style.transform = "none", 100);
+            
+            // Ocultar alerta si estaba activa
+            ui.warningBanner.classList.add('hidden');
+
+            if(state.lives <= 0) {
+                state.active = false;
+                ui.finalScore.textContent = Math.floor(state.score);
+                ui.crashReason.textContent = reason; 
+                ui.gameOverScreen.classList.remove('hidden');
+            } else {
+                player.x = WORLD.roadX + WORLD.roadWidth/2 - player.width/2;
+                entities.obstacles = entities.obstacles.filter(o => o.y > canvas.height/2);
+                entities.dogs = entities.dogs.filter(d => d.y > canvas.height/2); 
+                entities.jaywalkers = []; // Eliminar imprudentes cercanos
+                createFloatingText(player.x, player.y - 50, reason);
+            }
+        }
+
+        /** RENDERIZADO **/
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Fondo
+            ctx.fillStyle = WORLD.grassColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(0,0,0,0.05)';
+            for(let i=0; i<canvas.width; i+=40) ctx.fillRect(i, 0, 20, canvas.height);
+
+            drawScenery();
+
+            // Carretera
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(WORLD.roadX - 10, 0, WORLD.roadWidth + 20, canvas.height);
+            ctx.fillStyle = WORLD.roadColor;
+            ctx.fillRect(WORLD.roadX, 0, WORLD.roadWidth, canvas.height);
+            
+            const kerbSize = 40;
+            for(let y = -kerbSize + state.roadOffset; y < canvas.height; y += kerbSize) {
+                const isRed = Math.floor((y - state.roadOffset) / kerbSize) % 2 === 0;
+                ctx.fillStyle = isRed ? '#e74c3c' : '#ecf0f1';
+                ctx.fillRect(WORLD.roadX - 15, y, 15, kerbSize);
+                ctx.fillRect(WORLD.roadX + WORLD.roadWidth, y, 15, kerbSize);
+            }
+
+            ctx.fillStyle = '#f1c40f';
+            for(let y = -40 + state.roadOffset; y < canvas.height; y += 80) {
+                ctx.fillRect(WORLD.roadX + WORLD.roadWidth/2 - 5, y, 10, 40);
+            }
+
+            entities.crosswalks.forEach(cw => {
+                ctx.fillStyle = '#ecf0f1';
+                for(let x = WORLD.roadX; x < WORLD.roadX + WORLD.roadWidth; x+=40) {
+                    ctx.fillRect(x + 5, cw.y, 30, 80);
+                }
+            });
+
+            drawEntities();
+            drawDogs();
+            drawJaywalkers(); // DIBUJAR IMPRUDENTES
+            drawPlayer();
+            drawTrafficLights();
+            entities.particles.forEach(p => p.draw(ctx));
+        }
+
+        function drawScenery() {
+            entities.scenery.forEach(item => {
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath();
+                ctx.arc(item.x + 5, item.y + 5, item.width/2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = item.color;
+                ctx.beginPath();
+                ctx.arc(item.x, item.y, item.width/2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                ctx.beginPath();
+                ctx.arc(item.x - 5, item.y - 5, item.width/4, 0, Math.PI*2);
+                ctx.fill();
+            });
+        }
+
+        function drawPlayer() {
+            const car = player;
+            ctx.save();
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(car.x + 5, car.y + 5, car.width, car.height);
+
+            ctx.fillStyle = car.color;
+            ctx.beginPath();
+            ctx.roundRect(car.x, car.y, car.width, car.height, 8);
+            ctx.fill();
+
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(car.x + 4, car.y + 15, car.width - 8, 20); 
+            ctx.fillRect(car.x + 4, car.y + car.height - 25, car.width - 8, 15); 
+            ctx.fillStyle = '#3498db'; 
+            ctx.fillRect(car.x + 6, car.y + 17, car.width - 12, 16);
+            
+            ctx.fillStyle = car.braking ? '#ff0000' : '#8b0000';
+            ctx.shadowColor = car.braking ? '#ff0000' : 'transparent';
+            ctx.shadowBlur = car.braking ? 15 : 0;
+            ctx.fillRect(car.x + 2, car.y + car.height - 5, 10, 5);
+            ctx.fillRect(car.x + car.width - 12, car.y + car.height - 5, 10, 5);
+            ctx.shadowBlur = 0; 
+            
+            ctx.fillStyle = '#f1c40f';
+            ctx.fillRect(car.x + 2, car.y, 8, 5);
+            ctx.fillRect(car.x + car.width - 10, car.y, 8, 5);
+            ctx.restore();
+        }
+
+        function drawDogs() {
+            entities.dogs.forEach(dog => {
+                ctx.save();
+                ctx.translate(dog.x + dog.width/2, dog.y + dog.height/2);
+                if(dog.dir === -1) ctx.scale(-1, 1);
+                
+                ctx.fillStyle = '#d35400'; 
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 15, 8, 0, 0, Math.PI*2);
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.arc(10, -5, 7, 0, Math.PI*2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#a04000';
+                ctx.beginPath();
+                ctx.ellipse(10, -5, 3, 6, 0.5, 0, Math.PI*2);
+                ctx.fill();
+
+                ctx.fillStyle = '#e74c3c';
+                ctx.fillRect(4, -8, 4, 8);
+
+                ctx.fillStyle = '#d35400';
+                const legOffset = Math.sin(dog.frame) * 3;
+                ctx.fillRect(-8 + legOffset, 5, 4, 6);
+                ctx.fillRect(8 - legOffset, 5, 4, 6);
+
+                ctx.strokeStyle = '#d35400';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-12, -2);
+                ctx.quadraticCurveTo(-16, -10, -18 + Math.cos(dog.frame)*2, -5);
+                ctx.stroke();
+
+                ctx.restore();
+            });
+        }
+        
+        function drawJaywalkers() {
+            entities.jaywalkers.forEach(ped => {
+                ctx.save();
+                ctx.translate(ped.x + ped.width/2, ped.y + ped.height/2);
+                if(ped.dir === -1) ctx.scale(-1, 1);
+                
+                // Ropa Roja/Naranja para indicar peligro
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(0, -8, 8, 0, Math.PI*2); // Cabeza
+                ctx.fill();
+                
+                ctx.fillStyle = '#c0392b';
+                ctx.fillRect(-5, 0, 10, 14); // Cuerpo
+                
+                // Animación de piernas corriendo rápido
+                ctx.fillStyle = '#2c3e50';
+                const legAnim = Math.sin(ped.frame * 2) * 5;
+                ctx.fillRect(-3 + legAnim, 14, 3, 8);
+                ctx.fillRect(3 - legAnim, 14, 3, 8);
+                
+                // Signo de exclamación sobre la cabeza
+                ctx.fillStyle = '#f1c40f';
+                ctx.font = 'bold 20px Arial';
+                ctx.fillText('!', -3, -20);
+                
+                ctx.restore();
+            });
+        }
+
+        function drawEntities() {
+            entities.obstacles.forEach(obs => {
+                if(obs.type === 'cone') {
+                    ctx.fillStyle = '#e67e22';
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + obs.width/2, obs.y);
+                    ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+                    ctx.lineTo(obs.x, obs.y + obs.height);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#c0392b';
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(obs.x, obs.y + 10, obs.width, 10);
+                }
+            });
+
+            entities.coins.forEach(coin => {
+                const scale = 1 + Math.sin(coin.angle) * 0.2;
+                ctx.save();
+                ctx.translate(coin.x + coin.width/2, coin.y + coin.height/2);
+                ctx.scale(scale, 1);
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath();
+                ctx.arc(0, 0, coin.width/2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#f39c12';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', 0, 2);
+                ctx.restore();
+            });
+
+            // Peatones normales
+            entities.pedestrians.forEach(ped => {
+                ctx.fillStyle = '#8e44ad';
+                ctx.beginPath();
+                ctx.arc(ped.x + ped.width/2, ped.y + 5, 8, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillRect(ped.x + 5, ped.y + 10, 10, 15);
+            });
+        }
+
+        function drawTrafficLights() {
+            entities.trafficLights.forEach(light => {
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(light.x, light.y - 50, 5, 50);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(light.x - 12, light.y - 100, 30, 60);
+                
+                const drawLight = (color, offset, active) => {
+                    ctx.fillStyle = active ? color : '#333';
+                    if(active) {
+                        ctx.shadowColor = color;
+                        ctx.shadowBlur = 15;
+                    }
+                    ctx.beginPath();
+                    ctx.arc(light.x + 3, light.y - offset, 6, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                };
+
+                drawLight('#e74c3c', 85, light.state === 'red');
+                drawLight('#f1c40f', 70, light.state === 'yellow');
+                drawLight('#2ecc71', 55, light.state === 'green');
+
+                if(light.y > 0) {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.fillText(Math.ceil(light.timer), light.x + 25, light.y - 70);
+                }
+            });
+        }
+
+        function updateUI() {
+            ui.score.textContent = Math.floor(state.score);
+            ui.lives.textContent = state.lives;
+            ui.distance.textContent = Math.floor(state.distance) + ' m';
+            ui.speed.textContent = Math.floor(player.speed * 10);
+        }
+
+        function loop(timestamp) {
+            const deltaTime = (timestamp - state.lastTime) / 1000 || 0.016;
+            state.lastTime = timestamp;
+            if (state.active) {
+                update(deltaTime);
+                draw();
+                requestAnimationFrame(loop);
+            }
+        }
+
+        /** EVENTOS **/
+        document.addEventListener('keydown', (e) => {
+            if (!state.active) return;
+            if (e.key === 'ArrowLeft') state.keys.ArrowLeft = true;
+            if (e.key === 'ArrowRight') state.keys.ArrowRight = true;
+            if (e.key === ' ' || e.key === 'Spacebar') player.braking = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') state.keys.ArrowLeft = false;
+            if (e.key === 'ArrowRight') state.keys.ArrowRight = false;
+            if (e.key === ' ' || e.key === 'Spacebar') player.braking = false;
+        });
+
+        ui.startButton.addEventListener('click', () => {
+            ui.startScreen.classList.add('hidden');
+            state.active = true;
+            initGame();
+            requestAnimationFrame(loop);
+        });
+
+        ui.restartButton.addEventListener('click', () => {
+            ui.gameOverScreen.classList.add('hidden');
+            state.active = true;
+            initGame();
+            requestAnimationFrame(loop);
+        });
+
+        window.onload = () => {
+            initGame();
+            draw();
+        }
+
+    </script>
+</body>
+</html>
